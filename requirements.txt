@@ -1,0 +1,14 @@
+flask==3.1.3
+waitress==3.0.2
+opencv-python==5.1.0.95
+numpy==2.5.5
+requests==2.34.2
+ultralytics==8.4.218
+paho-mqtt==2.2.0
+amqtt==0.12.2
+
+# Optional faster CPU inference backends.
+# The app auto-selects OpenVINO, then ONNX, then PyTorch.
+openvino==2026.5.1
+onnxruntime==1.32.0
+onnx==1.23.2

@@ -1,0 +1,22 @@
+# Secrets and local configuration
+.env
+app/config.json
+app/config.*.json
+!app/config.*.example.json
+
+# Local runtime state
+recordings/
+backups/
+*.db
+*.db-journal
+
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Models and binaries
+*.pt
+*.onnx
+yolov8n_openvino_model/
+models/

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Smart CCTV AI - Sign In</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: Arial, sans-serif;
+            background: #101827;
+            color: #ffffff;
+        }
+
+        .login-card {
+            background: #1d2a3d;
+            padding: 34px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 380px;
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            font-size: 24px;
+        }
+
+        p.subtitle {
+            color: #9caec5;
+            margin: 0 0 24px;
+            font-size: 14px;
+        }
+
+        label {
+            display: block;
+            color: #cbd5e1;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 18px;
+            border-radius: 7px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 14px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 7px;
+            background: #2563eb;
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .error {
+            color: #f87171;
+            font-size: 14px;
+            margin-bottom: 18px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <form class="login-card" method="post">
+
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <h1>Smart CCTV AI</h1>
+
+        <p class="subtitle">
+            Sign in to the security dashboard
+        </p>
+
+        {% if error %}
+
+        <p class="error">{{ error }}</p>
+
+        {% endif %}
+
+        <label for="username">Username</label>
+
+        <input
+            id="username"
+            name="username"
+            autocomplete="username"
+            required
+            autofocus
+        >
+
+        <label for="password">Password</label>
+
+        <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+        >
+
+        <button type="submit">Sign In</button>
+
+    </form>
+
+</body>
+
+</html>

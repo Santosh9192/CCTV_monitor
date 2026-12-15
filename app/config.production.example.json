@@ -1,0 +1,33 @@
+{
+    "server": {
+        "host": "127.0.0.1",
+        "port": 5000,
+        "threads": 8
+    },
+    "cameras": [
+        {
+            "id": "cam1",
+            "name": "Front Door",
+            "source": "rtsp://USER:PASSWORD@CAMERA_IP:554/stream1",
+            "enabled": true
+        },
+        {
+            "id": "cam2",
+            "name": "Back Yard",
+            "source": "rtsp://USER:PASSWORD@CAMERA_IP:554/stream2",
+            "enabled": true
+        }
+    ],
+    "iot": {
+        "enabled": true,
+        "embedded_broker": false,
+        "broker_host": "127.0.0.1",
+        "broker_port": 1883,
+        "username": null,
+        "password": null
+    },
+    "schedule": {
+        "start": "00:00",
+        "end": "00:00"
+    }
+}
