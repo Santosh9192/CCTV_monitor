@@ -64,7 +64,9 @@ ADDED_COLUMNS = {
     "notes": "TEXT",
     "clip_path": "TEXT",
     "clip_sha256": "TEXT",
-    "camera_id": "TEXT DEFAULT 'cam1'"
+    "camera_id": "TEXT DEFAULT 'cam1'",
+    "class_name": "TEXT DEFAULT ''",
+    "person_count": "INTEGER"
 }
 
 
@@ -323,7 +325,9 @@ def save_detection_event(
     quality=80,
     max_width=960,
     incident_window_seconds=60,
-    camera_id="cam1"
+    camera_id="cam1",
+    class_name="",
+    person_count=None
 ):
 
     timestamp = datetime.now().strftime(
@@ -388,10 +392,12 @@ def save_detection_event(
                 status,
                 sensor_confirmed,
                 incident_id,
-                camera_id
+                camera_id,
+                class_name,
+                person_count
             )
 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 
         """, (
             datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -405,7 +411,9 @@ def save_detection_event(
             "open",
             1 if sensor_confirmed else 0,
             incident_id,
-            camera_id or "cam1"
+            camera_id or "cam1",
+            class_name or "",
+            person_count
         ))
 
         event_id = cursor.lastrowid
@@ -512,10 +520,64 @@ def update_event_clip(event_id, clip_path, clip_sha256):
 # READ EVENTS (BOUNDED)
 # ==================================
 
-def get_events(limit=50, offset=0, since_id=None, camera_id=None):
+def _valid_date(value):
+    """Return value when it is a YYYY-MM-DD date, else None."""
+
+    if not value:
+        return None
+
+    try:
+
+        datetime.strptime(str(value).strip(), "%Y-%m-%d")
+
+        return str(value).strip()
+
+    except ValueError:
+
+        return None
+
+
+def _reset_event_id_sequence(connection):
+    """Start event IDs at 1 again after the table becomes empty."""
+
+    remaining = connection.execute(
+        "SELECT COUNT(*) FROM detection_events"
+    ).fetchone()[0]
+
+    if remaining:
+        return
+
+    try:
+
+        connection.execute(
+            "DELETE FROM sqlite_sequence WHERE name = 'detection_events'"
+        )
+
+        connection.commit()
+
+    except sqlite3.OperationalError:
+
+        pass
+
+
+def get_events(
+    limit=50,
+    offset=0,
+    since_id=None,
+    camera_id=None,
+    severity=None,
+    status=None,
+    label=None,
+    search=None,
+    class_name=None,
+    start_date=None,
+    end_date=None
+):
     """Return at most `limit` rows, newest first.
 
     Never load the whole table: the dashboard polls this endpoint.
+    Optional filters: camera, severity, status, label, free text search
+    and an inclusive detection date range (YYYY-MM-DD).
     """
 
     limit = max(1, min(int(limit), 200))
@@ -523,6 +585,20 @@ def get_events(limit=50, offset=0, since_id=None, camera_id=None):
     offset = max(0, int(offset))
 
     camera_id = str(camera_id).strip() if camera_id else None
+
+    severity = str(severity).strip().lower() if severity else None
+
+    status = str(status).strip().lower() if status else None
+
+    label = str(label).strip().lower() if label else None
+
+    search = str(search).strip() if search else None
+
+    class_name = str(class_name).strip().lower() if class_name else None
+
+    start_date = _valid_date(start_date)
+
+    end_date = _valid_date(end_date)
 
     query = """
         SELECT
@@ -544,35 +620,82 @@ def get_events(limit=50, offset=0, since_id=None, camera_id=None):
             notes,
             clip_path,
             clip_sha256,
-            camera_id
+            camera_id,
+            class_name,
+            person_count
 
         FROM detection_events
     """
 
+    conditions = []
     params = []
 
     if camera_id:
 
-        query += " WHERE COALESCE(camera_id, 'cam1') = ?"
-
+        conditions.append("COALESCE(camera_id, 'cam1') = ?")
         params.append(camera_id)
+
+    if severity:
+
+        conditions.append("LOWER(COALESCE(severity, 'medium')) = ?")
+        params.append(severity)
+
+    if status:
+
+        conditions.append("LOWER(COALESCE(status, 'open')) = ?")
+        params.append(status)
+
+    if label:
+
+        conditions.append("LOWER(COALESCE(label, '')) = ?")
+        params.append(label)
+
+    if class_name:
+
+        conditions.append("LOWER(COALESCE(class_name, '')) = ?")
+        params.append(class_name)
+
+    if search:
+
+        like = "%" + search.replace("%", "\\%").replace("_", "\\_") + "%"
+
+        conditions.append("""(
+            COALESCE(rule_name, '') LIKE ? ESCAPE '\\'
+            OR COALESCE(event_type, '') LIKE ? ESCAPE '\\'
+            OR COALESCE(incident_id, '') LIKE ? ESCAPE '\\'
+            OR COALESCE(camera_id, '') LIKE ? ESCAPE '\\'
+            OR CAST(id AS TEXT) LIKE ? ESCAPE '\\'
+        )""")
+
+        params.extend([like, like, like, like, like])
+
+    if start_date:
+
+        conditions.append("detection_time >= ?")
+        params.append(start_date + " 00:00:00")
+
+    if end_date:
+
+        conditions.append("detection_time <= ?")
+        params.append(end_date + " 23:59:59")
 
     if since_id is not None:
 
-        query += (
-            " AND id > ?" if camera_id else " WHERE id > ?"
-        )
-
+        conditions.append("id > ?")
         params.append(int(since_id))
 
-        query += " ORDER BY id DESC LIMIT ?"
+    if conditions:
 
+        query += " WHERE " + " AND ".join(conditions)
+
+    if since_id is not None:
+
+        query += " ORDER BY id DESC LIMIT ?"
         params.append(limit)
 
     else:
 
         query += " ORDER BY id DESC LIMIT ? OFFSET ?"
-
         params.extend([limit, offset])
 
     connection = get_database_connection()
@@ -729,6 +852,8 @@ def prune_events(retention_days=7, max_events=5000):
 
         removed_rows = len(deletable)
 
+        _reset_event_id_sequence(connection)
+
     finally:
 
         connection.close()
@@ -746,11 +871,119 @@ def prune_events(retention_days=7, max_events=5000):
 
             vacuum.close()
 
+
     orphan_clips = _sweep_orphan_clips()
 
     return {
         "rows": removed_rows,
         "images": removed_images,
+        "orphan_clips": orphan_clips
+    }
+
+
+def clear_detection_history():
+    """Delete every detection event and its evidence images and clips.
+
+    A row whose clip is locked (for example mid-download on Windows) is kept
+    so the next clear can retry it, the same way prune_events handles locks.
+    """
+
+    removed_rows = 0
+    removed_images = 0
+    removed_clips = 0
+    skipped = 0
+
+    connection = get_database_connection()
+
+    try:
+
+        cursor = connection.cursor()
+
+        rows = cursor.execute("""
+            SELECT id, image_path, clip_path
+            FROM detection_events
+        """).fetchall()
+
+        protected = set()
+
+        for row in rows:
+
+            if row["clip_path"]:
+
+                clip_file = CLIPS_DIR / Path(row["clip_path"]).name
+
+                try:
+
+                    if clip_file.exists():
+
+                        clip_file.unlink()
+
+                        removed_clips += 1
+
+                except OSError as error:
+
+                    print("Clip Delete Error:", error)
+
+                    protected.add(row["id"])
+
+                    continue
+
+            image_file = IMAGES_DIR / Path(row["image_path"]).name
+
+            try:
+
+                if image_file.exists():
+
+                    image_file.unlink()
+
+                    removed_images += 1
+
+            except OSError as error:
+
+                print("Image Delete Error:", error)
+
+        deletable = [
+            row["id"] for row in rows if row["id"] not in protected
+        ]
+
+        skipped = len(rows) - len(deletable)
+
+        if deletable:
+
+            cursor.executemany(
+                "DELETE FROM detection_events WHERE id = ?",
+                [(event_id,) for event_id in deletable]
+            )
+
+            connection.commit()
+
+        removed_rows = len(deletable)
+
+        _reset_event_id_sequence(connection)
+
+    finally:
+
+        connection.close()
+
+    if removed_rows:
+
+        vacuum = sqlite3.connect(DATABASE_PATH)
+
+        try:
+
+            vacuum.execute("VACUUM")
+
+        finally:
+
+            vacuum.close()
+
+    orphan_clips = _sweep_orphan_clips(min_age_seconds=0)
+
+    return {
+        "rows": removed_rows,
+        "images": removed_images,
+        "clips": removed_clips,
+        "skipped": skipped,
         "orphan_clips": orphan_clips
     }
 

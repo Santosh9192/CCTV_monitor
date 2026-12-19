@@ -60,7 +60,8 @@ python app/iot_simulator.py          # publishes pir1, door1, siren1
 ```
 
 Simulated devices appear on the dashboard within a few seconds and respond to
-the **Test Siren** / **Stop Siren** buttons.
+the **Test Siren** / **Stop Siren** buttons. The **Test Siren** button also
+plays a siren sound on the PC speaker for the siren duration.
 
 ## Configuration (`app/config.json`)
 
@@ -168,9 +169,15 @@ Timings:
 
 - **Exit delay** (`exit_delay_seconds`, 30) - time to leave after arming. Sensors are ignored.
 - **Entry delay** (`entry_delay_seconds`, 30) - time to disarm after a door opens. Motion during this time raises the alarm immediately.
-- **Siren** (`siren_seconds`, 120) - the siren stops by itself, but the alarm stays active until an operator clears it.
+- **Siren** (`siren_seconds`, 120) - the siren stops by itself, but the alarm stays active until an operator clears it. On a PC, the siren also plays a sound on the PC speaker.
 
 An alarm is one record with `active`, `silenced`, or `cleared` status. Repeat triggers join the same alarm. Silence stops the siren; Clear closes the alarm. Each action goes to the audit log. The mode is saved, so a restart keeps `away` or `stay`.
+
+In away mode, a camera event raises an alarm only when its severity is at least
+`alarm.camera_min_severity` (default high) and its rule type is zone intrusion,
+line crossing, or multiple persons. Loitering never raises an alarm. Telegram
+alerts are separate: they are sent for every event with severity `alerts.min_severity`
+(default low) or higher.
 
 The panel is on the dashboard. It is also a Home Assistant alarm panel on MQTT (`cmd/alarm` accepts `arm_away`, `arm_stay`, `disarm`, `silence`, `clear`).
 
@@ -247,7 +254,7 @@ MQTT integration pointed at the same broker and they appear automatically.
 
 | Endpoint | Description |
 |---|---|
-| `GET /api/detections?limit=&offset=&since_id=&camera=` | Bounded event feed plus stats, schedule and camera states |
+| `GET /api/detections?limit=&offset=&since_id=&camera=&start_date=&end_date=` | Bounded event feed plus stats, schedule and camera states. `start_date` and `end_date` are `YYYY-MM-DD` and filter by detection time (inclusive). |
 | `GET /api/cameras` | Camera list with state, FPS, error and zone status |
 | `GET/POST/DELETE /api/zone?camera=` | Restricted zone for one camera (default: first camera) |
 | `GET /video_feed?camera=` | Live MJPEG stream for one camera (login required) |
@@ -277,10 +284,17 @@ along with its image and clip, then vacuums the database. A row whose clip is
 currently locked (for example mid-download on Windows) is kept so the next
 prune retries it; orphan clips are swept after an hour.
 
+When all detection history is deleted (clear history or prune to empty), the
+event ID counter resets to 1. If locked-clip rows remain, IDs continue after
+the highest remaining ID to avoid duplicates.
+
 Events carry an `incident_id` so one person's zone/dwell/line events group into
 a single incident, plus lifecycle fields (`status`, `acknowledged_at`,
 `resolved_at`, `label`). Evidence clips are MP4 files under
 `recordings/clips/` with a SHA-256 hash stored next to the event.
+
+The Detection History page supports filters: camera, severity, status, search
+text, and a date range (from/to, inclusive). Invalid date values are ignored.
 
 ## Security notes
 

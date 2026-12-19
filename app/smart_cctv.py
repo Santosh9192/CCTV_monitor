@@ -44,6 +44,7 @@ from logging_setup import configure_logging
 from event_logger import (
     acknowledge_event,
     acknowledge_incident,
+    clear_detection_history,
     get_alarms,
     get_audit_log,
     get_events,
@@ -421,7 +422,9 @@ def record_event(
         incident_window_seconds=int(
             CONFIG.get("incidents", {}).get("group_window_seconds", 60)
         ),
-        camera_id=camera_id
+        camera_id=camera_id,
+        class_name=event.get("class_name", ""),
+        person_count=event.get("person_count")
     )
 
     if event_id is None:
@@ -443,7 +446,9 @@ def record_event(
         )
 
     # Physical response: only an armed panel raises an alarm.
-    if event.get("type") in ("zone_intrusion", "line_crossing"):
+    if event.get("type") in (
+        "zone_intrusion", "line_crossing", "multi_person"
+    ):
 
         ALARM.handle_detection(
             severity,
@@ -471,6 +476,14 @@ def record_event(
         f"Severity: {severity.upper()}\n"
         f"Event Type: {event.get('type', 'zone_intrusion')}"
     )
+
+    if event.get("class_name"):
+
+        caption += f"\nObject: {event['class_name'].upper()}"
+
+    if event.get("person_count") is not None:
+
+        caption += f"\nPersons in frame: {event['person_count']}"
 
     if event.get("dwell_seconds") is not None:
 
@@ -713,9 +726,49 @@ def dashboard():
 # 14. DETECTION API (BOUNDED)
 # ==========================================
 
-@app.route("/api/detections")
+@app.route("/api/detections", methods=["GET", "DELETE"])
 @login_required()
 def api_detections():
+
+    if request.method == "DELETE":
+
+        if not is_admin():
+
+            return jsonify({
+                "success": False,
+                "message": "Admin role required."
+            }), 403
+
+        try:
+
+            removed = clear_detection_history()
+
+        except Exception as error:
+
+            logging.getLogger(__name__).exception(
+                "Clear history failed"
+            )
+
+            return jsonify({
+                "success": False,
+                "message": str(error)
+            }), 500
+
+        log_audit(
+            session.get("user"),
+            "history_clear",
+            "detection_events",
+            (
+                f"rows={removed['rows']} images={removed['images']} "
+                f"clips={removed['clips']} skipped={removed['skipped']}"
+            ),
+            request.remote_addr
+        )
+
+        return jsonify({
+            "success": True,
+            "removed": removed
+        })
 
     limit = request.args.get("limit", default=50, type=int) or 50
 
@@ -729,11 +782,32 @@ def api_detections():
         or None
     )
 
+    severity_filter = request.args.get("severity") or None
+
+    status_filter = request.args.get("status") or None
+
+    label_filter = request.args.get("label") or None
+
+    search_filter = request.args.get("search") or None
+
+    class_filter = request.args.get("class_name") or None
+
+    start_date = request.args.get("start_date") or None
+
+    end_date = request.args.get("end_date") or None
+
     events = get_events(
         limit=limit,
         offset=offset,
         since_id=since_id,
-        camera_id=camera_filter
+        camera_id=camera_filter,
+        severity=severity_filter,
+        status=status_filter,
+        label=label_filter,
+        search=search_filter,
+        class_name=class_filter,
+        start_date=start_date,
+        end_date=end_date
     )
 
     stats = get_stats()
@@ -819,7 +893,11 @@ def api_detections():
 
                 "clip_sha256": event["clip_sha256"],
 
-                "camera_id": event["camera_id"]
+                "camera_id": event["camera_id"],
+
+                "class_name": event["class_name"],
+
+                "person_count": event["person_count"]
             }
 
             for event in events

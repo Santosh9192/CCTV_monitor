@@ -508,6 +508,33 @@ class CameraWorker:
             schedule=schedule
         )
 
+        alerts_cfg = self.config.get("alerts", {}) or {}
+
+        alert_classes = {
+            str(name).strip().lower()
+            for name in (alerts_cfg.get("classes") or [])
+            if str(name).strip()
+        }
+
+        if not alert_classes:
+
+            alert_classes = {
+                "person",
+                "car",
+                "motorcycle",
+                "bus",
+                "truck",
+                "horse",
+                "sheep",
+                "cow",
+                "elephant",
+                "bear",
+                "zebra",
+                "giraffe"
+            }
+
+        model_names = getattr(model, "names", None) or {}
+
         target_fps = max(1.0, float(camera_cfg.get("target_fps", 8)))
 
         min_interval = 1.0 / target_fps
@@ -662,6 +689,8 @@ class CameraWorker:
 
                 visible_tracks = set()
 
+                visible_persons = set()
+
                 active_alerts = 0
 
                 for result in results:
@@ -677,6 +706,22 @@ class CameraWorker:
                         track_id = int(box.id.item())
 
                         visible_tracks.add(track_id)
+
+                        class_id = 0
+
+                        if box.cls is not None:
+
+                            class_id = int(box.cls[0])
+
+                        class_name = str(
+                            model_names.get(class_id, class_id)
+                        ).strip().lower()
+
+                        if class_name == "person":
+
+                            visible_persons.add(track_id)
+
+                        is_alert_class = class_name in alert_classes
 
                         x1, y1, x2, y2 = map(
                             int,
@@ -700,12 +745,17 @@ class CameraWorker:
                             foot_y / height
                         )
 
-                        events = engine.update(
-                            track_id,
-                            point,
-                            inside_zone,
-                            now
-                        )
+                        events = []
+
+                        if is_alert_class:
+
+                            events = engine.update(
+                                track_id,
+                                point,
+                                inside_zone,
+                                now,
+                                class_name=class_name
+                            )
 
                         for event in events:
 
@@ -713,17 +763,30 @@ class CameraWorker:
 
                             self.on_event(self, frame, event, track_id)
 
-                        box_color = (
-                            (0, 0, 255)
-                            if inside_zone
-                            else (0, 255, 0)
-                        )
+                        if not is_alert_class:
 
-                        label = (
-                            f"INTRUSION | ID: {track_id}"
-                            if inside_zone
-                            else f"PERSON | ID: {track_id}"
-                        )
+                            box_color = (255, 200, 0)
+
+                            label = (
+                                f"{class_name.upper()} | ID: {track_id}"
+                            )
+
+                        elif inside_zone:
+
+                            box_color = (0, 0, 255)
+
+                            label = (
+                                f"INTRUSION: {class_name.upper()} | "
+                                f"ID: {track_id}"
+                            )
+
+                        else:
+
+                            box_color = (0, 255, 0)
+
+                            label = (
+                                f"{class_name.upper()} | ID: {track_id}"
+                            )
 
                         cv2.rectangle(
                             frame,
@@ -751,6 +814,14 @@ class CameraWorker:
                             2
                         )
 
+                for event in engine.update_multi_person(
+                    len(visible_persons), now
+                ):
+
+                    active_alerts += 1
+
+                    self.on_event(self, frame, event, None)
+
                 engine.prune(now)
 
                 for clip in self.clip_recorder.update(frame, now):
@@ -763,7 +834,8 @@ class CameraWorker:
 
                 cv2.putText(
                     frame,
-                    f"{self.name} | PERSONS: {len(visible_tracks)}",
+                    f"{self.name} | OBJECTS: {len(visible_tracks)} "
+                    f"| PERSONS: {len(visible_persons)}",
                     (15, 65),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.6,

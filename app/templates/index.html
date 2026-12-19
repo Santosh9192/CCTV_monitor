@@ -31,10 +31,31 @@
             margin-bottom: 12px;
         }
 
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .top-bar h1 {
+            margin-bottom: 5px;
+        }
+
+        .top-bar .subtitle {
+            margin-bottom: 0;
+        }
+
         .user-bar {
             color: #9caec5;
             font-size: 13px;
-            margin: 0 0 30px;
+            margin: 0;
+            margin-left: auto;
+            text-align: right;
+            white-space: nowrap;
+            padding-top: 6px;
         }
 
         .user-bar a,
@@ -45,7 +66,35 @@
             border: none;
             padding: 0;
             font: inherit;
+            font-weight: normal;
             cursor: pointer;
+        }
+
+        .section-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 22px;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 10px;
+        }
+
+        .tab-btn {
+            background: #1d2a3d;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+            padding: 10px 18px;
+            font-size: 14px;
+        }
+
+        .tab-btn.active {
+            background: #2563eb;
+            color: #ffffff;
+            border-color: #2563eb;
+        }
+
+        .section[hidden] {
+            display: none;
         }
 
         .alarm-panel {
@@ -205,10 +254,48 @@
             margin-bottom: 20px;
         }
 
+        .camera-box.maximized {
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            margin: 0;
+            border-radius: 0;
+            overflow: auto;
+            padding: 15px 20px;
+            background: #101827;
+        }
+
+        .camera-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .camera-tool-btn {
+            padding: 8px 14px;
+            font-size: 13px;
+        }
+
+        .zoom-label {
+            color: #9caec5;
+            font-size: 13px;
+            margin-left: 4px;
+            min-width: 44px;
+        }
+
+        .camera-viewport {
+            width: 100%;
+            overflow: auto;
+            border-radius: 8px;
+        }
+
         .camera-wrapper {
             position: relative;
             width: 100%;
             max-width: 900px;
+            margin: 0 auto;
             line-height: 0;
             overflow: hidden;
             border-radius: 8px;
@@ -459,6 +546,58 @@
             padding: 20px;
         }
 
+        .history-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+
+        .history-head h2 {
+            margin-top: 0;
+        }
+
+        .history-filters {
+            display: flex;
+            align-items: flex-end;
+            gap: 12px;
+            flex-wrap: wrap;
+            background: #1d2a3d;
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+        }
+
+        .history-filters label {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            color: #9caec5;
+            font-size: 13px;
+        }
+
+        .history-filters select,
+        .history-filters input {
+            background: #0f172a;
+            color: #ffffff;
+            border: 1px solid #334155;
+            border-radius: 7px;
+            padding: 8px 10px;
+            font-size: 13px;
+            min-width: 160px;
+        }
+
+        .history-filters input {
+            min-width: 220px;
+        }
+
+        .history-filters button {
+            padding: 9px 14px;
+            font-size: 13px;
+        }
+
         @media (max-width: 600px) {
             body {
                 padding: 15px;
@@ -474,27 +613,40 @@
 
 <body>
 
-    <h1>Smart CCTV AI</h1>
+    <header class="top-bar">
 
-    <p class="subtitle">
-        Restricted Area Intrusion Detection System
-    </p>
+        <div>
+            <h1>Smart CCTV AI</h1>
+            <p class="subtitle">
+                Restricted Area Intrusion Detection System
+            </p>
+        </div>
 
-    <p class="user-bar">
+        <div class="user-bar">
+            Signed in as
+            <strong>{{ current_user or "unknown" }}</strong>
+            {% if current_role %}
+            ({{ current_role }})
+            {% endif %}
+            <form method="post" action="{{ url_for('logout_page') }}" style="display:inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="link-button">Sign out</button>
+            </form>
+        </div>
 
-        Signed in as
-        <strong>{{ current_user or "unknown" }}</strong>
+    </header>
 
-        {% if current_role %}
-        ({{ current_role }})
-        {% endif %}
+    <nav class="section-tabs">
+        <button type="button" class="tab-btn active" data-section="dashboardSection">
+            Dashboard
+        </button>
+        <button type="button" class="tab-btn" data-section="historySection">
+            Detection History
+        </button>
+    </nav>
 
-        <form method="post" action="{{ url_for('logout_page') }}" style="display:inline">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="link-button">Sign out</button>
-        </form>
 
-    </p>
+    <div id="dashboardSection" class="section">
 
 
     <!-- ALARM PANEL -->
@@ -692,17 +844,43 @@
 
     </div>
 
-    <div class="camera-box">
+    <div class="camera-box" id="cameraBox">
 
-        <div class="camera-wrapper">
+        <div class="camera-toolbar">
 
-            <img
-                id="cameraFeed"
-                src="{{ url_for('video_feed') }}"
-                alt="Live CCTV Camera"
-            >
+            <button class="cancel-btn camera-tool-btn" id="zoomInBtn" type="button">
+                Zoom In
+            </button>
 
-            <canvas id="zoneCanvas"></canvas>
+            <button class="cancel-btn camera-tool-btn" id="zoomOutBtn" type="button">
+                Zoom Out
+            </button>
+
+            <button class="cancel-btn camera-tool-btn" id="maximizeBtn" type="button">
+                Maximize
+            </button>
+
+            <button class="cancel-btn camera-tool-btn" id="resetViewBtn" type="button">
+                Reset
+            </button>
+
+            <span class="zoom-label" id="zoomLabel">100%</span>
+
+        </div>
+
+        <div class="camera-viewport" id="cameraViewport">
+
+            <div class="camera-wrapper" id="cameraWrapper">
+
+                <img
+                    id="cameraFeed"
+                    src="{{ url_for('video_feed') }}"
+                    alt="Live CCTV Camera"
+                >
+
+                <canvas id="zoneCanvas"></canvas>
+
+            </div>
 
         </div>
 
@@ -776,67 +954,107 @@
     </div>
 
 
-    <!-- DETECTION HISTORY -->
+    <!-- RECENT DETECTIONS -->
 
-    <h2>Intrusion History</h2>
+    <h2>Recent Detections</h2>
 
-    <div id="detectionHistory">
+    <div id="recentHistory">
 
-        {% for event in events %}
+        <p class="empty">
+            Loading detections...
+        </p>
 
-        <div class="event">
+    </div>
 
-            <img
-                src="{{ url_for('detection_image', filename=event['image_path'].replace('\\', '/').split('/')[-1]) }}"
-                alt="Intrusion Evidence"
-            >
 
-            <div class="details">
+    </div>
+    <!-- END DASHBOARD SECTION -->
 
-                <strong>Event ID:</strong>
-                {{ event["id"] }}<br>
 
-                <strong>Camera:</strong>
-                {{ event["camera_id"] or "cam1" }}<br>
+    <!-- DETECTION HISTORY SECTION -->
 
-                <strong>Rule:</strong>
-                {{ event["rule_name"] or event["event_type"] }} <br>
+    <div id="historySection" class="section" hidden>
 
-                <strong>Severity:</strong>
-                <span class="sev-badge sev-{{ event['severity'] }}">
-                    {{ (event["severity"] or "medium")|upper }}
-                </span><br>
+        <div class="history-head">
 
-                <strong>Detection Time:</strong>
-                {{ event["detection_time"] }}<br>
+            <h2>Detection History</h2>
 
-                <strong>Telegram Status:</strong>
-
-                {% if event["telegram_status"] == "Sent" %}
-
-                    <span class="status">Sent</span>
-
-                {% elif event["telegram_status"] == "Failed" %}
-
-                    <span class="failed">Failed</span>
-
-                {% else %}
-
-                    {{ event["telegram_status"] }}
-
-                {% endif %}
-
-            </div>
+            {% if current_role == "admin" %}
+            <button class="clear-btn" id="clearHistoryBtn" type="button">
+                Clear History
+            </button>
+            {% endif %}
 
         </div>
 
-        {% else %}
+        <div class="history-filters">
 
-        <p class="empty">
-            No restricted area intrusions found yet.
-        </p>
+            <label>
+                Camera
+                <select id="filterCamera">
+                    <option value="">All cameras</option>
+                </select>
+            </label>
 
-        {% endfor %}
+            <label>
+                Severity
+                <select id="filterSeverity">
+                    <option value="">All severities</option>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="critical">Critical</option>
+                </select>
+            </label>
+
+            <label>
+                Status
+                <select id="filterStatus">
+                    <option value="">All statuses</option>
+                    <option value="open">Open</option>
+                    <option value="acknowledged">Acknowledged</option>
+                    <option value="resolved">Resolved</option>
+                </select>
+            </label>
+
+            <label>
+                From date
+                <input id="filterStartDate" type="date">
+            </label>
+
+            <label>
+                To date
+                <input id="filterEndDate" type="date">
+            </label>
+
+            <label>
+                Search
+                <input
+                    id="filterSearch"
+                    type="text"
+                    placeholder="Rule, ID, camera, incident..."
+                >
+            </label>
+
+            <button class="start-btn" id="applyFiltersBtn" type="button">
+                Apply Filters
+            </button>
+
+            <button class="cancel-btn" id="resetFiltersBtn" type="button">
+                Reset
+            </button>
+
+        </div>
+
+        <p id="historyMessage" class="instructions"></p>
+
+        <div id="detectionHistory">
+
+            <p class="empty">
+                Loading detection history...
+            </p>
+
+        </div>
 
     </div>
 
@@ -876,6 +1094,13 @@
         const cameraFeed = document.getElementById("cameraFeed");
         const canvas = document.getElementById("zoneCanvas");
         const ctx = canvas.getContext("2d");
+
+        const cameraBox = document.getElementById("cameraBox");
+        const cameraWrapper = document.getElementById("cameraWrapper");
+        const zoomLabel = document.getElementById("zoomLabel");
+        const maximizeBtn = document.getElementById("maximizeBtn");
+
+        const historySection = document.getElementById("historySection");
 
         const startBtn = document.getElementById("startZoneBtn");
         const saveBtn = document.getElementById("saveZoneBtn");
@@ -1422,6 +1647,10 @@
 
                 await updateDashboard();
 
+                if (!historySection.hidden) {
+                    await loadHistory();
+                }
+
             } catch (error) {
 
                 console.error("Event action failed:", error);
@@ -1467,6 +1696,43 @@
             }
 
             cameraSelect.value = currentCameraId;
+
+            const historyCamera = document.getElementById("filterCamera");
+
+            if (historyCamera) {
+
+                const selectedFilter = historyCamera.value;
+
+                historyCamera.replaceChildren();
+
+                const allOption = document.createElement("option");
+
+                allOption.value = "";
+
+                allOption.textContent = "All cameras";
+
+                historyCamera.appendChild(allOption);
+
+                cameras.forEach(function(camera) {
+
+                    const option = document.createElement("option");
+
+                    option.value = camera.id;
+
+                    option.textContent =
+                        camera.name + " (" + camera.id + ")";
+
+                    historyCamera.appendChild(option);
+
+                });
+
+                historyCamera.value = selectedFilter;
+
+                if (historyCamera.value !== selectedFilter) {
+                    historyCamera.value = "";
+                }
+
+            }
 
             const active = cameras.find(function(camera) {
                 return camera.id === currentCameraId;
@@ -1520,6 +1786,292 @@
         cameraSelect.addEventListener("change", function() {
             switchCamera(cameraSelect.value);
         });
+
+
+        function createEventCard(event) {
+
+            const eventDiv =
+                document.createElement("div");
+
+            eventDiv.className = "event";
+
+
+            const img =
+                document.createElement("img");
+
+            img.src =
+                "/detections/" +
+                encodeURIComponent(event.image);
+
+            img.alt = "Intrusion Evidence";
+
+
+            const details =
+                document.createElement("div");
+
+            details.className = "details";
+
+
+            const id =
+                document.createElement("div");
+
+            id.textContent =
+                "Event ID: " + event.id;
+
+
+            const camera = document.createElement("div");
+
+            camera.textContent =
+                "Camera: " + (event.camera_id || "cam1");
+
+
+            const time =
+                document.createElement("div");
+
+            time.textContent =
+                "Detection Time: " + event.detection_time;
+
+
+            const status =
+                document.createElement("div");
+
+            status.textContent =
+                "Telegram Status: " + event.telegram_status;
+
+
+            if (event.telegram_status === "Sent") {
+
+                status.className = "status";
+
+            } else if (event.telegram_status === "Failed") {
+
+                status.className = "failed";
+
+            }
+
+
+            const rule = document.createElement("div");
+
+            rule.textContent =
+                "Rule: " +
+                (event.rule_name || event.event_type || "Unknown");
+
+
+            const severity = document.createElement("span");
+
+            const severityValue = event.severity || "medium";
+
+            severity.className =
+                "sev-badge sev-" + severityValue;
+
+            severity.textContent = severityValue.toUpperCase();
+
+
+            details.append(id, camera, rule, time, status, severity);
+
+
+            if (event.class_name) {
+
+                const objectLine = document.createElement("div");
+
+                objectLine.textContent =
+                    "Object: " + event.class_name;
+
+                details.append(objectLine);
+
+            }
+
+
+            if (event.person_count != null) {
+
+                const personLine = document.createElement("div");
+
+                personLine.textContent =
+                    "Persons in frame: " + event.person_count;
+
+                details.append(personLine);
+
+            }
+
+
+            if (event.sensor_confirmed) {
+
+                const confirmed = document.createElement("div");
+
+                confirmed.className = "status";
+
+                confirmed.textContent = "Sensor: confirmed";
+
+                details.append(confirmed);
+
+            }
+
+
+            if (event.incident_id) {
+
+                const incident = document.createElement("div");
+
+                incident.className = "incident-tag";
+
+                incident.textContent =
+                    "Incident: " + event.incident_id +
+                    " \u00b7 " + (event.status || "open");
+
+                details.append(incident);
+
+            }
+
+
+            if (event.label) {
+
+                const label = document.createElement("div");
+
+                label.className =
+                    event.label === "false_alarm"
+                        ? "failed"
+                        : "status";
+
+                label.textContent =
+                    event.label === "false_alarm"
+                        ? "False alarm"
+                        : "Confirmed detection";
+
+                details.append(label);
+
+            }
+
+
+            if (event.clip) {
+
+                const clip = document.createElement("a");
+
+                clip.className = "clip-link";
+
+                clip.href =
+                    "/clips/" + encodeURIComponent(event.clip);
+
+                clip.target = "_blank";
+
+                clip.textContent = "\u25b6 Evidence clip";
+
+                details.append(clip);
+
+
+                if (event.clip_sha256) {
+
+                    const hash = document.createElement("div");
+
+                    hash.className = "incident-tag";
+
+                    hash.textContent =
+                        "SHA-256: " +
+                        event.clip_sha256.slice(0, 16) + "...";
+
+                    details.append(hash);
+
+                }
+
+            }
+
+
+            const actions = document.createElement("div");
+
+            actions.className = "event-actions";
+
+            if (event.status === "open") {
+
+                const ack = document.createElement("button");
+
+                ack.className = "ack-btn";
+
+                ack.type = "button";
+
+                ack.textContent = "Acknowledge";
+
+                ack.addEventListener("click", function() {
+                    eventAction(event.id, "acknowledge");
+                });
+
+                actions.appendChild(ack);
+
+            }
+
+            const resolveBtn = document.createElement("button");
+
+            resolveBtn.className = "resolve-btn";
+
+            resolveBtn.type = "button";
+
+            resolveBtn.textContent = "Resolve";
+
+            resolveBtn.addEventListener("click", function() {
+                eventAction(event.id, "resolve");
+            });
+
+            const falseBtn = document.createElement("button");
+
+            falseBtn.className = "false-btn";
+
+            falseBtn.type = "button";
+
+            falseBtn.textContent = "False alarm";
+
+            falseBtn.addEventListener("click", function() {
+                eventAction(event.id, "label", {
+                    label: "false_alarm"
+                });
+            });
+
+            const trueBtn = document.createElement("button");
+
+            trueBtn.className = "true-btn";
+
+            trueBtn.type = "button";
+
+            trueBtn.textContent = "True detection";
+
+            trueBtn.addEventListener("click", function() {
+                eventAction(event.id, "label", {
+                    label: "true_positive"
+                });
+            });
+
+            actions.append(resolveBtn, falseBtn, trueBtn);
+
+            details.append(actions);
+
+            eventDiv.append(img, details);
+
+            return eventDiv;
+
+        }
+
+
+        function renderEventList(container, events, emptyMessage) {
+
+            container.replaceChildren();
+
+            if (!events || events.length === 0) {
+
+                const message = document.createElement("p");
+
+                message.className = "empty";
+
+                message.textContent = emptyMessage;
+
+                container.appendChild(message);
+
+                return;
+
+            }
+
+            events.forEach(function(event) {
+
+                container.appendChild(createEventCard(event));
+
+            });
+
+        }
 
 
         // ==================================
@@ -1617,263 +2169,14 @@
                 updateNextMonitoring(data.schedule);
 
 
-                // Detection history
+                // Recent detections (latest 5)
 
-                const history =
-                    document.getElementById("detectionHistory");
+                renderEventList(
+                    document.getElementById("recentHistory"),
+                    data.events.slice(0, 5),
+                    "No restricted area intrusions found yet."
+                );
 
-                history.replaceChildren();
-
-
-                if (data.events.length === 0) {
-
-                    const message = document.createElement("p");
-
-                    message.className = "empty";
-
-                    message.textContent =
-                        "No restricted area intrusions found yet.";
-
-                    history.appendChild(message);
-
-                    return;
-
-                }
-
-
-                data.events.forEach(function(event) {
-
-                    const eventDiv =
-                        document.createElement("div");
-
-                    eventDiv.className = "event";
-
-
-                    const img =
-                        document.createElement("img");
-
-                    img.src =
-                        "/detections/" +
-                        encodeURIComponent(event.image);
-
-                    img.alt = "Intrusion Evidence";
-
-
-                    const details =
-                        document.createElement("div");
-
-                    details.className = "details";
-
-
-                    const id =
-                        document.createElement("div");
-
-                    id.textContent =
-                        "Event ID: " + event.id;
-
-
-                    const camera = document.createElement("div");
-
-                    camera.textContent =
-                        "Camera: " + (event.camera_id || "cam1");
-
-
-                    const time =
-                        document.createElement("div");
-
-                    time.textContent =
-                        "Detection Time: " + event.detection_time;
-
-
-                    const status =
-                        document.createElement("div");
-
-                    status.textContent =
-                        "Telegram Status: " + event.telegram_status;
-
-
-                    if (event.telegram_status === "Sent") {
-
-                        status.className = "status";
-
-                    } else if (event.telegram_status === "Failed") {
-
-                        status.className = "failed";
-
-                    }
-
-
-                    const rule = document.createElement("div");
-
-                    rule.textContent =
-                        "Rule: " +
-                        (event.rule_name || event.event_type || "Unknown");
-
-
-                    const severity = document.createElement("span");
-
-                    const severityValue = event.severity || "medium";
-
-                    severity.className =
-                        "sev-badge sev-" + severityValue;
-
-                    severity.textContent = severityValue.toUpperCase();
-
-
-                    details.append(id, camera, rule, time, status, severity);
-
-
-                    if (event.sensor_confirmed) {
-
-                        const confirmed = document.createElement("div");
-
-                        confirmed.className = "status";
-
-                        confirmed.textContent = "Sensor: confirmed";
-
-                        details.append(confirmed);
-
-                    }
-
-
-                    if (event.incident_id) {
-
-                        const incident = document.createElement("div");
-
-                        incident.className = "incident-tag";
-
-                        incident.textContent =
-                            "Incident: " + event.incident_id +
-                            " \u00b7 " + (event.status || "open");
-
-                        details.append(incident);
-
-                    }
-
-
-                    if (event.label) {
-
-                        const label = document.createElement("div");
-
-                        label.className =
-                            event.label === "false_alarm"
-                                ? "failed"
-                                : "status";
-
-                        label.textContent =
-                            event.label === "false_alarm"
-                                ? "False alarm"
-                                : "Confirmed detection";
-
-                        details.append(label);
-
-                    }
-
-
-                    if (event.clip) {
-
-                        const clip = document.createElement("a");
-
-                        clip.className = "clip-link";
-
-                        clip.href =
-                            "/clips/" + encodeURIComponent(event.clip);
-
-                        clip.target = "_blank";
-
-                        clip.textContent = "\u25b6 Evidence clip";
-
-                        details.append(clip);
-
-
-                        if (event.clip_sha256) {
-
-                            const hash = document.createElement("div");
-
-                            hash.className = "incident-tag";
-
-                            hash.textContent =
-                                "SHA-256: " +
-                                event.clip_sha256.slice(0, 16) + "...";
-
-                            details.append(hash);
-
-                        }
-
-                    }
-
-
-                    const actions = document.createElement("div");
-
-                    actions.className = "event-actions";
-
-                    if (event.status === "open") {
-
-                        const ack = document.createElement("button");
-
-                        ack.className = "ack-btn";
-
-                        ack.type = "button";
-
-                        ack.textContent = "Acknowledge";
-
-                        ack.addEventListener("click", function() {
-                            eventAction(event.id, "acknowledge");
-                        });
-
-                        actions.appendChild(ack);
-
-                    }
-
-                    const resolveBtn = document.createElement("button");
-
-                    resolveBtn.className = "resolve-btn";
-
-                    resolveBtn.type = "button";
-
-                    resolveBtn.textContent = "Resolve";
-
-                    resolveBtn.addEventListener("click", function() {
-                        eventAction(event.id, "resolve");
-                    });
-
-                    const falseBtn = document.createElement("button");
-
-                    falseBtn.className = "false-btn";
-
-                    falseBtn.type = "button";
-
-                    falseBtn.textContent = "False alarm";
-
-                    falseBtn.addEventListener("click", function() {
-                        eventAction(event.id, "label", {
-                            label: "false_alarm"
-                        });
-                    });
-
-                    const trueBtn = document.createElement("button");
-
-                    trueBtn.className = "true-btn";
-
-                    trueBtn.type = "button";
-
-                    trueBtn.textContent = "True detection";
-
-                    trueBtn.addEventListener("click", function() {
-                        eventAction(event.id, "label", {
-                            label: "true_positive"
-                        });
-                    });
-
-                    actions.append(resolveBtn, falseBtn, trueBtn);
-
-                    details.append(actions);
-
-                    eventDiv.append(img, details);
-
-                    history.appendChild(eventDiv);
-
-                });
 
             } catch (error) {
 
@@ -2086,6 +2389,326 @@
 
 
         // ==================================
+        // CAMERA ZOOM / MAXIMIZE / RESET
+        // ==================================
+
+        let cameraZoom = 1;
+        let isMaximized = false;
+
+        const ZOOM_MIN = 0.5;
+        const ZOOM_MAX = 3;
+        const ZOOM_STEP = 0.25;
+
+        function applyCameraView() {
+
+            cameraWrapper.style.width =
+                Math.round(cameraZoom * 100) + "%";
+
+            cameraWrapper.style.maxWidth =
+                (cameraZoom === 1 && !isMaximized) ? "900px" : "none";
+
+            zoomLabel.textContent =
+                Math.round(cameraZoom * 100) + "%";
+
+            resizeCanvas();
+
+        }
+
+        function setMaximized(value) {
+
+            isMaximized = value;
+
+            cameraBox.classList.toggle("maximized", isMaximized);
+
+            document.body.style.overflow = isMaximized ? "hidden" : "";
+
+            maximizeBtn.textContent = isMaximized ? "Restore" : "Maximize";
+
+            applyCameraView();
+
+        }
+
+        document.getElementById("zoomInBtn").addEventListener(
+            "click",
+            function() {
+                cameraZoom = Math.min(ZOOM_MAX, cameraZoom + ZOOM_STEP);
+                applyCameraView();
+            }
+        );
+
+        document.getElementById("zoomOutBtn").addEventListener(
+            "click",
+            function() {
+                cameraZoom = Math.max(ZOOM_MIN, cameraZoom - ZOOM_STEP);
+                applyCameraView();
+            }
+        );
+
+        maximizeBtn.addEventListener("click", function() {
+            setMaximized(!isMaximized);
+        });
+
+        document.getElementById("resetViewBtn").addEventListener(
+            "click",
+            function() {
+                cameraZoom = 1;
+                if (isMaximized) {
+                    setMaximized(false);
+                } else {
+                    applyCameraView();
+                }
+            }
+        );
+
+        document.addEventListener("keydown", function(event) {
+            if (event.key === "Escape" && isMaximized) {
+                setMaximized(false);
+            }
+        });
+
+
+        // ==================================
+        // SECTION TABS
+        // ==================================
+
+        const sectionButtons = document.querySelectorAll(".tab-btn");
+
+        sectionButtons.forEach(function(button) {
+
+            button.addEventListener("click", function() {
+
+                sectionButtons.forEach(function(other) {
+                    other.classList.toggle(
+                        "active",
+                        other === button
+                    );
+                });
+
+                document.querySelectorAll(".section").forEach(
+                    function(section) {
+                        section.hidden =
+                            section.id !== button.dataset.section;
+                    }
+                );
+
+                if (button.dataset.section === "historySection") {
+                    loadHistory();
+                } else {
+                    resizeCanvas();
+                }
+
+            });
+
+        });
+
+
+        // ==================================
+        // DETECTION HISTORY + FILTERS
+        // ==================================
+
+        const filterCamera = document.getElementById("filterCamera");
+        const filterSeverity = document.getElementById("filterSeverity");
+        const filterStatus = document.getElementById("filterStatus");
+        const filterStartDate = document.getElementById("filterStartDate");
+        const filterEndDate = document.getElementById("filterEndDate");
+        const filterSearch = document.getElementById("filterSearch");
+        const historyMessage = document.getElementById("historyMessage");
+
+        function historyQuery() {
+
+            const params = new URLSearchParams();
+
+            params.set("limit", "200");
+
+            if (filterCamera.value) {
+                params.set("camera", filterCamera.value);
+            }
+
+            if (filterSeverity.value) {
+                params.set("severity", filterSeverity.value);
+            }
+
+            if (filterStatus.value) {
+                params.set("status", filterStatus.value);
+            }
+
+            if (filterStartDate.value) {
+                params.set("start_date", filterStartDate.value);
+            }
+
+            if (filterEndDate.value) {
+                params.set("end_date", filterEndDate.value);
+            }
+
+            if (filterSearch.value.trim()) {
+                params.set("search", filterSearch.value.trim());
+            }
+
+            return params.toString();
+
+        }
+
+        async function loadHistory() {
+
+            try {
+
+                const response = await fetch(
+                    "/api/detections?" + historyQuery()
+                );
+
+                if (!response.ok) {
+                    throw new Error("History API Error");
+                }
+
+                const data = await response.json();
+
+                renderEventList(
+                    document.getElementById("detectionHistory"),
+                    data.events,
+                    "No detections match these filters."
+                );
+
+                historyMessage.textContent =
+                    data.events.length +
+                    " event(s) shown. Showing up to the latest 200 matching events.";
+
+            } catch (error) {
+
+                historyMessage.textContent =
+                    "Unable to load detection history.";
+
+                console.error("History Load Error:", error);
+
+            }
+
+        }
+
+        [filterCamera, filterSeverity, filterStatus].forEach(
+            function(select) {
+                select.addEventListener("change", loadHistory);
+            }
+        );
+
+        [filterStartDate, filterEndDate].forEach(
+            function(input) {
+                input.addEventListener("change", function() {
+
+                    if (
+                        filterStartDate.value &&
+                        filterEndDate.value &&
+                        filterStartDate.value > filterEndDate.value
+                    ) {
+                        historyMessage.textContent =
+                            "From date must be before or equal to To date.";
+                        return;
+                    }
+
+                    loadHistory();
+
+                });
+            }
+        );
+
+        let searchTimer = null;
+
+        filterSearch.addEventListener("input", function() {
+
+            clearTimeout(searchTimer);
+
+            searchTimer = setTimeout(loadHistory, 300);
+
+        });
+
+        document.getElementById("applyFiltersBtn").addEventListener(
+            "click",
+            loadHistory
+        );
+
+        document.getElementById("resetFiltersBtn").addEventListener(
+            "click",
+            function() {
+
+                filterCamera.value = "";
+                filterSeverity.value = "";
+                filterStatus.value = "";
+                filterStartDate.value = "";
+                filterEndDate.value = "";
+                filterSearch.value = "";
+
+                loadHistory();
+
+            }
+        );
+
+        const clearHistoryBtn =
+            document.getElementById("clearHistoryBtn");
+
+        if (clearHistoryBtn) {
+
+            clearHistoryBtn.addEventListener("click", async function() {
+
+                const confirmed = confirm(
+                    "Clear all detection history?\n\n" +
+                    "This deletes all events, evidence images and clips. " +
+                    "This cannot be undone."
+                );
+
+                if (!confirmed) {
+                    return;
+                }
+
+                clearHistoryBtn.disabled = true;
+
+                try {
+
+                    const response = await fetch(
+                        "/api/detections",
+                        { method: "DELETE" }
+                    );
+
+                    const data = await response.json().catch(
+                        function() { return {}; }
+                    );
+
+                    if (!response.ok) {
+                        throw new Error(
+                            data.message || "Unable to clear history."
+                        );
+                    }
+
+                    const removed = data.removed || {};
+
+                    historyMessage.textContent =
+                        "History cleared: " +
+                        (removed.rows || 0) + " events, " +
+                        (removed.images || 0) + " images, " +
+                        (removed.clips || 0) + " clips removed." +
+                        ((removed.skipped || 0) > 0
+                            ? " " + removed.skipped +
+                              " event(s) skipped because a clip was locked."
+                            : "");
+
+                    await updateDashboard();
+
+                    await loadHistory();
+
+                } catch (error) {
+
+                    historyMessage.textContent =
+                        "Error: " + error.message;
+
+                } finally {
+
+                    clearHistoryBtn.disabled = false;
+
+                }
+
+            });
+
+        }
+
+
+        // ==================================
         // INITIALIZE DASHBOARD
         // ==================================
 
@@ -2106,6 +2729,8 @@
         updateIot();
 
         setInterval(updateIot, 5000);
+
+        applyCameraView();
 
     </script>
 

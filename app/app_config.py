@@ -66,7 +66,12 @@ DEFAULTS = {
         "model": "yolov8n.pt",
         "imgsz": 416,
         "conf": 0.40,
-        "classes": [0]
+        # COCO class IDs to detect: person, bicycle, car, motorcycle, bus,
+        # truck, bird, cat, dog, horse, sheep, cow, elephant, bear, zebra,
+        # giraffe. Use null for all 80 classes.
+        "classes": [
+            0, 1, 2, 3, 5, 7, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
+        ]
     },
 
     # start == end means monitoring runs 24/7.
@@ -107,7 +112,23 @@ DEFAULTS = {
 
     "alerts": {
         "cooldown_seconds": 60,
-        "min_severity": "low"
+        "min_severity": "low",
+        # Only these object classes create events, alarms and Telegram
+        # alerts. Other detected classes are drawn on the video only.
+        "classes": [
+            "person",
+            "car",
+            "motorcycle",
+            "bus",
+            "truck",
+            "horse",
+            "sheep",
+            "cow",
+            "elephant",
+            "bear",
+            "zebra",
+            "giraffe"
+        ]
     },
 
     "storage": {
@@ -167,6 +188,15 @@ DEFAULTS = {
             "min_seconds": 15,
             "exit_seconds": 3,
             "cooldown_seconds": 120,
+            "enabled": True
+        },
+        {
+            "name": "Multiple Persons Detected",
+            "type": "multi_person",
+            "severity": "high",
+            "min_count": 2,
+            "confirm_frames": 2,
+            "cooldown_seconds": 60,
             "enabled": True
         }
     ]

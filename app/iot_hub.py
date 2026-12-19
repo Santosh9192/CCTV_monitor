@@ -108,6 +108,9 @@ class IotHub:
 
         self._last_siren = 0.0
 
+        self._pc_siren_stop = threading.Event()
+        self._pc_siren_thread = None
+
     # ==================================
     # LIFECYCLE
     # ==================================
@@ -570,9 +573,9 @@ class IotHub:
             duration=duration
         )
 
-        if targets:
+        self._last_siren = now
 
-            self._last_siren = now
+        if targets:
 
             self._publish_state("siren", "ON")
 
@@ -587,9 +590,24 @@ class IotHub:
 
             timer.start()
 
+        # Play a real siren sound on this PC (works with or without an
+        # MQTT actuator). Stops after `duration` seconds.
+        self._start_pc_siren(duration)
+
+        cleanup = threading.Timer(
+            duration,
+            self._pc_siren_cleanup
+        )
+
+        cleanup.daemon = True
+
+        cleanup.start()
+
         return targets
 
     def _siren_timeout(self, targets):
+
+        self._pc_siren_stop.set()
 
         self.trigger_action(
             self.siren_off_action,
@@ -599,9 +617,58 @@ class IotHub:
 
         self._publish_state("siren", "OFF")
 
+    def _start_pc_siren(self, duration):
+
+        # Stop any previous PC siren first.
+        self._pc_siren_stop.set()
+        self._pc_siren_stop = threading.Event()
+        stop = self._pc_siren_stop
+
+        def run():
+
+            try:
+                import winsound
+            except ImportError:
+                return
+
+            end = time.monotonic() + max(1.0, float(duration))
+
+            while not stop.is_set() and time.monotonic() < end:
+
+                try:
+                    winsound.Beep(1200, 250)
+                except (RuntimeError, Exception):
+                    break
+
+                if stop.is_set() or time.monotonic() >= end:
+                    break
+
+                try:
+                    winsound.Beep(850, 250)
+                except (RuntimeError, Exception):
+                    break
+
+        thread = threading.Thread(
+            target=run,
+            daemon=True,
+            name="PcSiren"
+        )
+
+        thread.start()
+
+        self._pc_siren_thread = thread
+
+    def _pc_siren_cleanup(self):
+
+        self._pc_siren_stop.set()
+
+        self._publish_state("siren", "OFF")
+
     def stop_siren(self):
 
         self._last_siren = 0.0
+
+        self._pc_siren_stop.set()
 
         self._publish_state("siren", "OFF")
 

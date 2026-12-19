@@ -108,15 +108,19 @@ class RuleEngine:
         # track_id -> monotonic time last seen
         self.last_seen = {}
 
+        # rule name -> state for frame-level rules (multi_person)
+        self.group_state = {}
+
     # ==================================
     # PUBLIC API
     # ==================================
 
-    def update(self, track_id, point, inside_zone, now=None):
-        """Evaluate every rule for one tracked person.
+    def update(self, track_id, point, inside_zone, now=None, class_name=None):
+        """Evaluate every rule for one tracked object.
 
         `point` is the normalized foot position (x, y).
         `inside_zone` is whether the point is inside the main restricted zone.
+        `class_name` is the YOLO class name (person, car, ...).
         Returns a list of event dicts (possibly empty).
         """
 
@@ -168,6 +172,75 @@ class RuleEngine:
                     )
                 )
 
+        for event in events:
+
+            event.setdefault("class_name", class_name or "")
+
+        return events
+
+    def update_multi_person(self, person_count, now=None):
+        """Raise an event when more than one person is visible at once."""
+
+        now = time.monotonic() if now is None else now
+
+        person_count = int(person_count or 0)
+
+        events = []
+
+        for rule in self.rules:
+
+            if rule.get("type") != "multi_person":
+                continue
+
+            if not rule.get("enabled", True):
+                continue
+
+            rule_schedule = rule.get("schedule") or self.schedule
+
+            if not in_schedule(datetime.now().time(), rule_schedule):
+                continue
+
+            name = rule.get("name", "Multiple Persons Detected")
+
+            state = self.group_state.setdefault(
+                name, {"frames": 0, "active": False}
+            )
+
+            min_count = max(2, int(rule.get("min_count", 2)))
+
+            confirm_frames = max(1, int(rule.get("confirm_frames", 2)))
+
+            if person_count >= min_count:
+
+                state["frames"] = state.get("frames", 0) + 1
+
+                if (
+                    not state.get("active")
+                    and state["frames"] >= confirm_frames
+                ):
+
+                    state["active"] = True
+
+                    emitted = self._emit(
+                        rule,
+                        None,
+                        now,
+                        "multi_person",
+                        person_count=person_count
+                    )
+
+                    for event in emitted:
+
+                        event.setdefault("class_name", "person")
+
+                    events.extend(emitted)
+
+            else:
+
+                state["frames"] = 0
+
+                state["active"] = False
+
         return events
 
     def prune(self, now=None, timeout_seconds=8.0):
@@ -197,6 +270,7 @@ class RuleEngine:
         self.state.clear()
         self.last_emit.clear()
         self.last_seen.clear()
+        self.group_state.clear()
 
     # ==================================
     # RULE IMPLEMENTATIONS
