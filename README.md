@@ -1,10 +1,6 @@
 # Smart CCTV AI
 
 <p align="center">
-  <img src="screenshots/dashboard.png" alt="Smart CCTV AI dashboard" width="900">
-</p>
-
-<p align="center">
   <strong>On-premise AI security appliance</strong> for restricted-area intrusion detection:<br>
   person detection, a rules engine, MQTT-connected sensors, and a live web dashboard.<br>
   Runs on a single modest machine (8&nbsp;GB RAM, CPU only) with no cloud dependency.
@@ -57,23 +53,35 @@
 
 ## Table of Contents
 
-1. [Features](#features)
-2. [Architecture](#architecture)
-3. [Getting Started](#getting-started)
-4. [Configuration](#configuration)
-5. [Environments](#environments)
-6. [Multiple Cameras](#multiple-cameras)
-7. [Alarm System](#alarm-system)
-8. [Inference Backends](#inference-backends)
-9. [Hardware (ESP32)](#hardware-esp32)
-10. [MQTT Contract](#mqtt-contract)
-11. [HTTP API](#http-api)
-12. [Data and Retention](#data-and-retention)
-13. [Security](#security)
-14. [Testing](#testing)
-15. [Backup and Restore](#backup-and-restore)
-16. [Production Setup](#production-setup)
-17. [Resource Notes](#resource-notes)
+<table>
+  <tr>
+    <td valign="top" width="50%">
+      <ol>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#architecture">Architecture</a></li>
+        <li><a href="#getting-started">Getting Started</a></li>
+        <li><a href="#configuration">Configuration</a></li>
+        <li><a href="#environments">Environments</a></li>
+        <li><a href="#multiple-cameras">Multiple Cameras</a></li>
+        <li><a href="#alarm-system">Alarm System</a></li>
+        <li><a href="#inference-backends">Inference Backends</a></li>
+        <li><a href="#hardware-esp32">Hardware (ESP32)</a></li>
+      </ol>
+    </td>
+    <td valign="top" width="50%">
+      <ol start="10">
+        <li><a href="#mqtt-contract">MQTT Contract</a></li>
+        <li><a href="#http-api">HTTP API</a></li>
+        <li><a href="#data-and-retention">Data and Retention</a></li>
+        <li><a href="#security">Security</a></li>
+        <li><a href="#testing">Testing</a></li>
+        <li><a href="#backup-and-restore">Backup and Restore</a></li>
+        <li><a href="#production-setup">Production Setup</a></li>
+        <li><a href="#resource-notes">Resource Notes</a></li>
+      </ol>
+    </td>
+  </tr>
+</table>
 
 ---
 
